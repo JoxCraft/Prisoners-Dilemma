@@ -59,7 +59,7 @@
 
     .controls{
       display:flex;
-      gap:14px;
+      gap:12px;
       align-items:center;
       flex-wrap:wrap;
       justify-content:flex-end;
@@ -81,16 +81,27 @@
       color: var(--muted);
       white-space:nowrap;
     }
-    .chip input[type="range"]{
-      width: 180px;
-      accent-color: var(--accent);
-    }
-    .chip .value{
-      font-variant-numeric: tabular-nums;
-      font-size: 12px;
+    .chip input[type="number"]{
+      width: 84px;
+      padding: 6px 8px;
+      border-radius: 10px;
+      border: 1px solid rgba(255,255,255,.12);
+      background: rgba(0,0,0,.18);
       color: var(--text);
-      min-width: 48px;
-      text-align:right;
+      outline: none;
+      font-variant-numeric: tabular-nums;
+    }
+    .chip input[type="number"]:focus{
+      border-color: rgba(122,162,255,.55);
+      box-shadow: 0 0 0 3px rgba(122,162,255,.18);
+    }
+    .chip .tag{
+      font-size: 11px;
+      color: var(--muted);
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,.10);
+      background: rgba(255,255,255,.05);
     }
 
     .btn{
@@ -333,13 +344,6 @@
       text-align:left;
     }
     tr:last-child td{ border-bottom:none; }
-    .pair{
-      display:flex;
-      justify-content:space-between;
-      gap:12px;
-      width:100%;
-    }
-    .pair span:last-child{ color: var(--muted); }
 
     .result{
       margin-top:auto;
@@ -410,10 +414,26 @@
     </div>
 
     <div class="controls">
-      <div class="chip" title="Skaliert alle Auszahlungen (T, R, P, S)">
-        <label for="scale">Auszahlung ×</label>
-        <input id="scale" type="range" min="0" max="4" step="0.1" value="1" />
-        <div class="value" id="scaleVal">1.0</div>
+      <!-- Individuelle Auszahlungen -->
+      <div class="chip" title="Temptation (Verraten gegen Kooperieren)">
+        <span class="tag">T</span>
+        <label for="payT">T</label>
+        <input id="payT" type="number" step="0.1" value="5" />
+      </div>
+      <div class="chip" title="Reward (beide kooperieren)">
+        <span class="tag">R</span>
+        <label for="payR">R</label>
+        <input id="payR" type="number" step="0.1" value="3" />
+      </div>
+      <div class="chip" title="Punishment (beide verraten)">
+        <span class="tag">P</span>
+        <label for="payP">P</label>
+        <input id="payP" type="number" step="0.1" value="1" />
+      </div>
+      <div class="chip" title="Sucker (kooperieren gegen verraten)">
+        <span class="tag">S</span>
+        <label for="payS">S</label>
+        <input id="payS" type="number" step="0.1" value="0" />
       </div>
 
       <button class="btn" id="newRound">Neue Runde</button>
@@ -538,13 +558,15 @@
   </main>
 
   <script>
-    // Basis-Payoffs (klassisch): T > R > P > S
-    // T (Temptation) = 5, R (Reward) = 3, P (Punishment) = 1, S (Sucker) = 0
-    const BASE = { T: 5, R: 3, P: 1, S: 0 };
+    // Individuelle Payoffs (Standardwerte). Du kannst sie oben im Header ändern.
+    // Klassische Ordnung wäre häufig: T > R > P > S, aber hier ist alles frei einstellbar.
+    const DEFAULT = { T: 5, R: 3, P: 1, S: 0 };
 
     const ui = {
-      scale: document.getElementById('scale'),
-      scaleVal: document.getElementById('scaleVal'),
+      payT: document.getElementById('payT'),
+      payR: document.getElementById('payR'),
+      payP: document.getElementById('payP'),
+      payS: document.getElementById('payS'),
 
       p1C: document.getElementById('p1C'),
       p1D: document.getElementById('p1D'),
@@ -593,21 +615,24 @@
       lastPayoff: { p1: null, p2: null }
     };
 
-    function scaledPayoffs(){
-      const s = Number(ui.scale.value);
-      // runden auf 1 Nachkommastelle, damit UI "sauber" ist
-      const f = (x) => Math.round((x*s) * 10) / 10;
+    function num(v, fallback){
+      const x = Number(v);
+      return Number.isFinite(x) ? x : fallback;
+    }
+
+    function currentPayoffs(){
+      // auf 1 Nachkommastelle runden, damit UI "sauber" ist
+      const f = (x) => Math.round(x * 10) / 10;
       return {
-        T: f(BASE.T),
-        R: f(BASE.R),
-        P: f(BASE.P),
-        S: f(BASE.S),
-        scale: Math.round(s*10)/10
+        T: f(num(ui.payT.value, DEFAULT.T)),
+        R: f(num(ui.payR.value, DEFAULT.R)),
+        P: f(num(ui.payP.value, DEFAULT.P)),
+        S: f(num(ui.payS.value, DEFAULT.S)),
       };
     }
 
     function payoffMatrix(){
-      const {T,R,P,S} = scaledPayoffs();
+      const {T,R,P,S} = currentPayoffs();
       // (p1, p2)
       return {
         CC: [R, R],
@@ -623,9 +648,6 @@
       ui.mCD.textContent = `(${m.CD[0]}, ${m.CD[1]})`;
       ui.mDC.textContent = `(${m.DC[0]}, ${m.DC[1]})`;
       ui.mDD.textContent = `(${m.DD[0]}, ${m.DD[1]})`;
-
-      const {scale} = scaledPayoffs();
-      ui.scaleVal.textContent = scale.toFixed(1);
     }
 
     function updateTotalsUI(){
@@ -682,9 +704,10 @@
       }
 
       const m = payoffMatrix();
-      let key = state.p1Choice + state.p2Choice; // 'CC', 'CD', 'DC', 'DD'
+      const key = state.p1Choice + state.p2Choice; // 'CC', 'CD', 'DC', 'DD'
       const [p1Gain, p2Gain] = m[key];
 
+      // Summen runden (1 Nachkommastelle)
       state.p1Sum = Math.round((state.p1Sum + p1Gain) * 10) / 10;
       state.p2Sum = Math.round((state.p2Sum + p2Gain) * 10) / 10;
       state.lastPayoff = { p1: p1Gain, p2: p2Gain };
@@ -694,7 +717,6 @@
     }
 
     function showWaiting(){
-      // Wenn schon einmal ein Ergebnis da war, nicht überschreiben – außer in neuer Runde/Reset
       if(state.p1Locked || state.p2Locked){
         const who = (state.p1Locked && !state.p2Locked) ? 'Spieler 2' :
                     (!state.p1Locked && state.p2Locked) ? 'Spieler 1' : 'beide';
@@ -762,11 +784,16 @@
         lastPayoff: { p1: null, p2: null }
       };
 
-      ui.scale.value = 1;
+      ui.payT.value = DEFAULT.T;
+      ui.payR.value = DEFAULT.R;
+      ui.payP.value = DEFAULT.P;
+      ui.payS.value = DEFAULT.S;
+
       updateMatrixUI();
       updateTotalsUI();
-      newRound(); // setzt UI für die Runde sauber zurück
-      // newRound() erhöht Runde – daher nachträglich korrigieren:
+
+      newRound(); // setzt UI sauber zurück
+      // newRound() erhöht Runde – daher korrigieren:
       round = 1;
       ui.roundLbl.textContent = `Runde ${round}`;
     }
@@ -791,16 +818,28 @@
     ui.newRound.addEventListener('click', newRound);
     ui.resetAll.addEventListener('click', resetAll);
 
-    ui.scale.addEventListener('input', () => {
-      updateMatrixUI();
-      // Wichtig: Auszahlungsskala ändert NICHT rückwirkend alte Runden,
-      // aber beeinflusst die aktuelle Runde (sofern noch nicht ausgewertet).
-      // Wenn bereits beide gelockt sind, neu auswerten:
-      if(state.p1Locked && state.p2Locked){
-        // Ergebnis dieser Runde bleibt, aber wir vermeiden "Nachberechnung".
-        // Daher machen wir hier nichts.
-      }
-    });
+    // Payoff Inputs: Matrix sofort updaten.
+    // Wichtig: Änderungen wirken NICHT rückwirkend auf alte Runden.
+    // Wenn in der aktuellen Runde noch nicht ausgewertet wurde, gelten die neuen Werte.
+    function bindPayoffInput(el){
+      el.addEventListener('input', () => {
+        updateMatrixUI();
+        // Wenn bereits beide gelockt sind: kein "Nachberechnen" der Runde.
+      });
+      el.addEventListener('blur', () => {
+        // leere/ungültige Eingaben beim Verlassen sauber zurücksetzen
+        const p = currentPayoffs();
+        ui.payT.value = p.T;
+        ui.payR.value = p.R;
+        ui.payP.value = p.P;
+        ui.payS.value = p.S;
+        updateMatrixUI();
+      });
+    }
+    bindPayoffInput(ui.payT);
+    bindPayoffInput(ui.payR);
+    bindPayoffInput(ui.payP);
+    bindPayoffInput(ui.payS);
 
     // Init
     updateMatrixUI();

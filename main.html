@@ -1,0 +1,811 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Prisoner’s Dilemma – 2 Spieler (Split Screen)</title>
+  <style>
+    :root{
+      --bg: #0b0f14;
+      --panel: #111826;
+      --panel2:#0f1520;
+      --text: #e7eefc;
+      --muted:#9fb0cc;
+      --accent:#7aa2ff;
+      --good:#4ade80;
+      --bad:#fb7185;
+      --line:#22324b;
+      --shadow: 0 12px 28px rgba(0,0,0,.35);
+      --radius: 18px;
+    }
+
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      background: radial-gradient(1200px 800px at 50% 10%, #111a2a 0%, var(--bg) 55%);
+      color: var(--text);
+      height:100vh;
+      overflow:hidden;
+    }
+
+    header{
+      padding: 14px 18px;
+      display:flex;
+      gap:14px;
+      align-items:center;
+      justify-content:space-between;
+      border-bottom: 1px solid rgba(255,255,255,.06);
+      background: rgba(10,14,20,.55);
+      backdrop-filter: blur(10px);
+    }
+
+    .title{
+      display:flex;
+      flex-direction:column;
+      gap:2px;
+    }
+    .title h1{
+      margin:0;
+      font-size: 16px;
+      letter-spacing:.2px;
+      font-weight: 700;
+    }
+    .title .hint{
+      margin:0;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .controls{
+      display:flex;
+      gap:14px;
+      align-items:center;
+      flex-wrap:wrap;
+      justify-content:flex-end;
+    }
+
+    .chip{
+      background: rgba(255,255,255,.06);
+      border: 1px solid rgba(255,255,255,.08);
+      border-radius: 999px;
+      padding: 8px 12px;
+      display:flex;
+      gap:10px;
+      align-items:center;
+      box-shadow: var(--shadow);
+      min-height: 36px;
+    }
+    .chip label{
+      font-size: 12px;
+      color: var(--muted);
+      white-space:nowrap;
+    }
+    .chip input[type="range"]{
+      width: 180px;
+      accent-color: var(--accent);
+    }
+    .chip .value{
+      font-variant-numeric: tabular-nums;
+      font-size: 12px;
+      color: var(--text);
+      min-width: 48px;
+      text-align:right;
+    }
+
+    .btn{
+      border: 1px solid rgba(255,255,255,.10);
+      background: rgba(255,255,255,.06);
+      color: var(--text);
+      padding: 8px 12px;
+      border-radius: 12px;
+      cursor:pointer;
+      transition: transform .05s ease, background .15s ease, border-color .15s ease;
+      font-weight: 650;
+    }
+    .btn:hover{ background: rgba(255,255,255,.10); }
+    .btn:active{ transform: translateY(1px); }
+    .btn.danger{
+      border-color: rgba(251,113,133,.35);
+      background: rgba(251,113,133,.10);
+    }
+
+    main{
+      height: calc(100vh - 64px);
+      display:grid;
+      grid-template-columns: 1fr 340px 1fr;
+      gap: 12px;
+      padding: 12px;
+    }
+
+    .side{
+      border-radius: var(--radius);
+      background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.03));
+      border: 1px solid rgba(255,255,255,.08);
+      box-shadow: var(--shadow);
+      display:flex;
+      flex-direction:column;
+      overflow:hidden;
+      position:relative;
+    }
+
+    .side .top{
+      padding: 14px 16px;
+      display:flex;
+      align-items:flex-start;
+      justify-content:space-between;
+      gap:12px;
+      border-bottom: 1px solid rgba(255,255,255,.08);
+      background: rgba(0,0,0,.12);
+    }
+    .side .top .who{
+      display:flex;
+      flex-direction:column;
+      gap:2px;
+    }
+    .side .top .who .name{
+      font-weight:800;
+      letter-spacing:.2px;
+    }
+    .side .top .who .sub{
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .pad{
+      padding: 16px;
+      display:flex;
+      flex-direction:column;
+      gap: 12px;
+      height:100%;
+      justify-content:space-between;
+    }
+
+    .choiceBox{
+      display:flex;
+      flex-direction:column;
+      gap:10px;
+    }
+    .bigRow{
+      display:flex;
+      gap:10px;
+      flex-wrap:wrap;
+    }
+
+    .choice{
+      flex: 1 1 140px;
+      min-height: 64px;
+      border-radius: 16px;
+      border: 1px solid rgba(255,255,255,.10);
+      background: rgba(255,255,255,.05);
+      color: var(--text);
+      cursor:pointer;
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing:.2px;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      gap:10px;
+      padding: 12px;
+      transition: transform .05s ease, background .15s ease, border-color .15s ease, box-shadow .15s ease;
+      user-select:none;
+    }
+    .choice:hover{ background: rgba(255,255,255,.09); }
+    .choice:active{ transform: translateY(1px); }
+
+    .choice.selected{
+      border-color: rgba(122,162,255,.55);
+      box-shadow: 0 0 0 3px rgba(122,162,255,.18);
+      background: rgba(122,162,255,.12);
+    }
+
+    .status{
+      border-radius: 14px;
+      border: 1px dashed rgba(255,255,255,.16);
+      padding: 10px 12px;
+      color: var(--muted);
+      font-size: 13px;
+      min-height: 44px;
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:12px;
+    }
+    .status .mine{
+      color: var(--text);
+      font-weight: 750;
+    }
+
+    .submitRow{
+      display:flex;
+      gap:10px;
+      align-items:center;
+      justify-content:space-between;
+    }
+
+    .submit{
+      width:100%;
+      padding: 12px 14px;
+      border-radius: 16px;
+      border: 1px solid rgba(255,255,255,.12);
+      background: rgba(74,222,128,.10);
+      cursor:pointer;
+      color: var(--text);
+      font-weight: 900;
+      letter-spacing:.2px;
+    }
+    .submit[disabled]{
+      opacity:.45;
+      cursor:not-allowed;
+      background: rgba(255,255,255,.06);
+    }
+
+    /* Linke Seite: Eingaben möglichst weit links */
+    .left .pad{ padding-right: 26px; }
+    /* Rechte Seite: Eingaben möglichst weit rechts */
+    .right .pad{ padding-left: 26px; }
+    .right .bigRow{ justify-content:flex-end; }
+    .right .choiceBox, .right .status{ text-align:right; }
+    .right .status{ justify-content:space-between; flex-direction:row-reverse; }
+    .right .submitRow{ justify-content:flex-end; }
+
+    /* Center (Auswertung) */
+    .center{
+      border-radius: var(--radius);
+      background: linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.03));
+      border: 1px solid rgba(255,255,255,.10);
+      box-shadow: var(--shadow);
+      display:flex;
+      flex-direction:column;
+      overflow:hidden;
+    }
+    .center .top{
+      padding: 14px 16px;
+      border-bottom: 1px solid rgba(255,255,255,.08);
+      background: rgba(0,0,0,.12);
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:12px;
+    }
+    .center .top .round{
+      font-weight: 900;
+    }
+    .center .content{
+      padding: 16px;
+      display:flex;
+      flex-direction:column;
+      gap: 12px;
+      height:100%;
+    }
+
+    .totals{
+      display:grid;
+      grid-template-columns: 1fr;
+      gap:10px;
+    }
+    .card{
+      border-radius: 16px;
+      border: 1px solid rgba(255,255,255,.10);
+      background: rgba(255,255,255,.05);
+      padding: 12px 12px;
+    }
+    .card .label{
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .card .num{
+      font-size: 22px;
+      font-weight: 950;
+      font-variant-numeric: tabular-nums;
+      margin-top: 2px;
+    }
+
+    .matrix{
+      border-radius: 16px;
+      border: 1px solid rgba(255,255,255,.10);
+      background: rgba(255,255,255,.04);
+      padding: 12px;
+    }
+    .matrix h3{
+      margin:0 0 8px 0;
+      font-size: 13px;
+      color: var(--muted);
+      font-weight: 800;
+      letter-spacing:.2px;
+    }
+    table{
+      width:100%;
+      border-collapse:collapse;
+      font-size: 12px;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+    th, td{
+      padding: 8px 8px;
+      border-bottom: 1px solid rgba(255,255,255,.08);
+      vertical-align:middle;
+    }
+    th{
+      color: var(--muted);
+      font-weight: 800;
+      text-align:left;
+    }
+    tr:last-child td{ border-bottom:none; }
+    .pair{
+      display:flex;
+      justify-content:space-between;
+      gap:12px;
+      width:100%;
+    }
+    .pair span:last-child{ color: var(--muted); }
+
+    .result{
+      margin-top:auto;
+      border-radius: 16px;
+      border: 1px solid rgba(255,255,255,.10);
+      background: rgba(255,255,255,.05);
+      padding: 12px;
+      min-height: 96px;
+      display:flex;
+      flex-direction:column;
+      gap:8px;
+    }
+    .result .headline{
+      font-weight: 950;
+      letter-spacing:.2px;
+    }
+    .result .line{
+      display:flex;
+      justify-content:space-between;
+      gap:10px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .pill{
+      display:inline-block;
+      padding: 3px 8px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,.14);
+      background: rgba(255,255,255,.06);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 850;
+    }
+
+    /* Optische "Papier-Barriere" in der Mitte */
+    .divider{
+      position:absolute;
+      top:0;
+      left:50%;
+      transform:translateX(-50%);
+      width: 8px;
+      height: 100%;
+      background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.02));
+      border-left: 1px solid rgba(255,255,255,.10);
+      border-right: 1px solid rgba(255,255,255,.10);
+      pointer-events:none;
+      opacity:.9;
+    }
+
+    @media (max-width: 980px){
+      body{ overflow:auto; }
+      main{
+        height:auto;
+        grid-template-columns: 1fr;
+      }
+      .divider{ display:none; }
+      .right .bigRow{ justify-content:flex-start; }
+      .right .choiceBox, .right .status{ text-align:left; }
+      .right .status{ flex-direction:row; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="title">
+      <h1>Prisoner’s Dilemma – Split Screen (2 Spieler)</h1>
+      <p class="hint">Links und rechts wählen unabhängig. Ergebnis erscheint erst, wenn beide bestätigt haben.</p>
+    </div>
+
+    <div class="controls">
+      <div class="chip" title="Skaliert alle Auszahlungen (T, R, P, S)">
+        <label for="scale">Auszahlung ×</label>
+        <input id="scale" type="range" min="0" max="4" step="0.1" value="1" />
+        <div class="value" id="scaleVal">1.0</div>
+      </div>
+
+      <button class="btn" id="newRound">Neue Runde</button>
+      <button class="btn danger" id="resetAll">Alles zurücksetzen</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="side left" aria-label="Spieler 1">
+      <div class="top">
+        <div class="who">
+          <div class="name">Spieler 1</div>
+          <div class="sub">Eingabe links (mit Papier abdecken)</div>
+        </div>
+        <div class="pill" id="p1TotalPill">Σ 0</div>
+      </div>
+
+      <div class="pad">
+        <div class="choiceBox">
+          <div class="bigRow">
+            <div class="choice" id="p1C" role="button" tabindex="0">🤝 Kooperieren</div>
+            <div class="choice" id="p1D" role="button" tabindex="0">🗡️ Verraten</div>
+          </div>
+
+          <div class="status">
+            <span>Deine Wahl:</span>
+            <span class="mine" id="p1Status">—</span>
+          </div>
+        </div>
+
+        <div class="submitRow">
+          <button class="submit" id="p1Submit" disabled>Wahl bestätigen</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="center" aria-label="Auswertung">
+      <div class="top">
+        <div class="round" id="roundLbl">Runde 1</div>
+        <div class="pill" id="combinedPill">Gesamt Σ 0</div>
+      </div>
+
+      <div class="content">
+        <div class="totals">
+          <div class="card">
+            <div class="label">Gesamtgewinn Spieler 1</div>
+            <div class="num" id="p1Total">0</div>
+          </div>
+          <div class="card">
+            <div class="label">Gesamtgewinn Spieler 2</div>
+            <div class="num" id="p2Total">0</div>
+          </div>
+          <div class="card">
+            <div class="label">Gesamtgewinn (beide)</div>
+            <div class="num" id="sumTotal">0</div>
+          </div>
+        </div>
+
+        <div class="matrix">
+          <h3>Auszahlungsmatrix (Spieler 1, Spieler 2)</h3>
+          <table>
+            <thead>
+              <tr>
+                <th>Spieler 1 \\ Spieler 2</th>
+                <th>Kooperieren</th>
+                <th>Verraten</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Kooperieren</strong></td>
+                <td id="mCC"></td>
+                <td id="mCD"></td>
+              </tr>
+              <tr>
+                <td><strong>Verraten</strong></td>
+                <td id="mDC"></td>
+                <td id="mDD"></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="result" id="resultBox">
+          <div class="headline">Ergebnis</div>
+          <div class="line"><span>Warten auf beide Bestätigungen…</span><span class="pill">—</span></div>
+          <div class="line"><span>Spieler 1</span><span id="lastP1">—</span></div>
+          <div class="line"><span>Spieler 2</span><span id="lastP2">—</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="side right" aria-label="Spieler 2">
+      <div class="top">
+        <div class="who">
+          <div class="name">Spieler 2</div>
+          <div class="sub">Eingabe rechts (mit Papier abdecken)</div>
+        </div>
+        <div class="pill" id="p2TotalPill">Σ 0</div>
+      </div>
+
+      <div class="pad">
+        <div class="choiceBox">
+          <div class="bigRow">
+            <div class="choice" id="p2C" role="button" tabindex="0">🤝 Kooperieren</div>
+            <div class="choice" id="p2D" role="button" tabindex="0">🗡️ Verraten</div>
+          </div>
+
+          <div class="status">
+            <span>Deine Wahl:</span>
+            <span class="mine" id="p2Status">—</span>
+          </div>
+        </div>
+
+        <div class="submitRow">
+          <button class="submit" id="p2Submit" disabled>Wahl bestätigen</button>
+        </div>
+      </div>
+    </section>
+
+    <div class="divider" aria-hidden="true"></div>
+  </main>
+
+  <script>
+    // Basis-Payoffs (klassisch): T > R > P > S
+    // T (Temptation) = 5, R (Reward) = 3, P (Punishment) = 1, S (Sucker) = 0
+    const BASE = { T: 5, R: 3, P: 1, S: 0 };
+
+    const ui = {
+      scale: document.getElementById('scale'),
+      scaleVal: document.getElementById('scaleVal'),
+
+      p1C: document.getElementById('p1C'),
+      p1D: document.getElementById('p1D'),
+      p2C: document.getElementById('p2C'),
+      p2D: document.getElementById('p2D'),
+
+      p1Status: document.getElementById('p1Status'),
+      p2Status: document.getElementById('p2Status'),
+
+      p1Submit: document.getElementById('p1Submit'),
+      p2Submit: document.getElementById('p2Submit'),
+
+      p1Total: document.getElementById('p1Total'),
+      p2Total: document.getElementById('p2Total'),
+      sumTotal: document.getElementById('sumTotal'),
+      p1TotalPill: document.getElementById('p1TotalPill'),
+      p2TotalPill: document.getElementById('p2TotalPill'),
+      combinedPill: document.getElementById('combinedPill'),
+
+      mCC: document.getElementById('mCC'),
+      mCD: document.getElementById('mCD'),
+      mDC: document.getElementById('mDC'),
+      mDD: document.getElementById('mDD'),
+
+      resultBox: document.getElementById('resultBox'),
+      lastP1: document.getElementById('lastP1'),
+      lastP2: document.getElementById('lastP2'),
+
+      roundLbl: document.getElementById('roundLbl'),
+      newRound: document.getElementById('newRound'),
+      resetAll: document.getElementById('resetAll'),
+    };
+
+    let round = 1;
+
+    let state = {
+      // aktuelle Runde
+      p1Choice: null, // 'C' oder 'D'
+      p2Choice: null,
+      p1Locked: false,
+      p2Locked: false,
+
+      // Summen
+      p1Sum: 0,
+      p2Sum: 0,
+      lastPayoff: { p1: null, p2: null }
+    };
+
+    function scaledPayoffs(){
+      const s = Number(ui.scale.value);
+      // runden auf 1 Nachkommastelle, damit UI "sauber" ist
+      const f = (x) => Math.round((x*s) * 10) / 10;
+      return {
+        T: f(BASE.T),
+        R: f(BASE.R),
+        P: f(BASE.P),
+        S: f(BASE.S),
+        scale: Math.round(s*10)/10
+      };
+    }
+
+    function payoffMatrix(){
+      const {T,R,P,S} = scaledPayoffs();
+      // (p1, p2)
+      return {
+        CC: [R, R],
+        CD: [S, T], // p1 coop, p2 defect
+        DC: [T, S], // p1 defect, p2 coop
+        DD: [P, P]
+      };
+    }
+
+    function updateMatrixUI(){
+      const m = payoffMatrix();
+      ui.mCC.textContent = `(${m.CC[0]}, ${m.CC[1]})`;
+      ui.mCD.textContent = `(${m.CD[0]}, ${m.CD[1]})`;
+      ui.mDC.textContent = `(${m.DC[0]}, ${m.DC[1]})`;
+      ui.mDD.textContent = `(${m.DD[0]}, ${m.DD[1]})`;
+
+      const {scale} = scaledPayoffs();
+      ui.scaleVal.textContent = scale.toFixed(1);
+    }
+
+    function updateTotalsUI(){
+      ui.p1Total.textContent = state.p1Sum.toFixed(1).replace('.0','');
+      ui.p2Total.textContent = state.p2Sum.toFixed(1).replace('.0','');
+      const sum = state.p1Sum + state.p2Sum;
+      ui.sumTotal.textContent = sum.toFixed(1).replace('.0','');
+
+      ui.p1TotalPill.textContent = `Σ ${ui.p1Total.textContent}`;
+      ui.p2TotalPill.textContent = `Σ ${ui.p2Total.textContent}`;
+      ui.combinedPill.textContent = `Gesamt Σ ${ui.sumTotal.textContent}`;
+    }
+
+    function setChoice(player, choice){
+      if(player === 1 && state.p1Locked) return;
+      if(player === 2 && state.p2Locked) return;
+
+      if(player === 1){
+        state.p1Choice = choice;
+        ui.p1Status.textContent = (choice === 'C') ? 'Kooperieren' : 'Verraten';
+        ui.p1Submit.disabled = false;
+
+        ui.p1C.classList.toggle('selected', choice === 'C');
+        ui.p1D.classList.toggle('selected', choice === 'D');
+      }else{
+        state.p2Choice = choice;
+        ui.p2Status.textContent = (choice === 'C') ? 'Kooperieren' : 'Verraten';
+        ui.p2Submit.disabled = false;
+
+        ui.p2C.classList.toggle('selected', choice === 'C');
+        ui.p2D.classList.toggle('selected', choice === 'D');
+      }
+    }
+
+    function lockIn(player){
+      if(player === 1){
+        if(!state.p1Choice) return;
+        state.p1Locked = true;
+        ui.p1Submit.disabled = true;
+        ui.p1Submit.textContent = 'Bestätigt ✓';
+      }else{
+        if(!state.p2Choice) return;
+        state.p2Locked = true;
+        ui.p2Submit.disabled = true;
+        ui.p2Submit.textContent = 'Bestätigt ✓';
+      }
+      maybeResolveRound();
+    }
+
+    function maybeResolveRound(){
+      if(!(state.p1Locked && state.p2Locked)) {
+        showWaiting();
+        return;
+      }
+
+      const m = payoffMatrix();
+      let key = state.p1Choice + state.p2Choice; // 'CC', 'CD', 'DC', 'DD'
+      const [p1Gain, p2Gain] = m[key];
+
+      state.p1Sum = Math.round((state.p1Sum + p1Gain) * 10) / 10;
+      state.p2Sum = Math.round((state.p2Sum + p2Gain) * 10) / 10;
+      state.lastPayoff = { p1: p1Gain, p2: p2Gain };
+
+      updateTotalsUI();
+      showResult(key, p1Gain, p2Gain);
+    }
+
+    function showWaiting(){
+      // Wenn schon einmal ein Ergebnis da war, nicht überschreiben – außer in neuer Runde/Reset
+      if(state.p1Locked || state.p2Locked){
+        const who = (state.p1Locked && !state.p2Locked) ? 'Spieler 2' :
+                    (!state.p1Locked && state.p2Locked) ? 'Spieler 1' : 'beide';
+        ui.resultBox.querySelector('.line').innerHTML =
+          `<span>Warten auf ${who}…</span><span class="pill">…</span>`;
+      } else {
+        ui.resultBox.querySelector('.line').innerHTML =
+          `<span>Warten auf beide Bestätigungen…</span><span class="pill">—</span>`;
+      }
+    }
+
+    function showResult(key, p1Gain, p2Gain){
+      const pretty = {
+        CC: 'Beide kooperieren',
+        CD: 'Spieler 1 kooperiert, Spieler 2 verrät',
+        DC: 'Spieler 1 verrät, Spieler 2 kooperiert',
+        DD: 'Beide verraten'
+      }[key];
+
+      ui.resultBox.querySelector('.line').innerHTML =
+        `<span>${pretty}</span><span class="pill">Runde ${round}</span>`;
+
+      ui.lastP1.textContent = `${p1Gain}`;
+      ui.lastP2.textContent = `${p2Gain}`;
+    }
+
+    function newRound(){
+      round += 1;
+      ui.roundLbl.textContent = `Runde ${round}`;
+
+      state.p1Choice = null;
+      state.p2Choice = null;
+      state.p1Locked = false;
+      state.p2Locked = false;
+
+      ui.p1Status.textContent = '—';
+      ui.p2Status.textContent = '—';
+
+      ui.p1C.classList.remove('selected');
+      ui.p1D.classList.remove('selected');
+      ui.p2C.classList.remove('selected');
+      ui.p2D.classList.remove('selected');
+
+      ui.p1Submit.disabled = true;
+      ui.p2Submit.disabled = true;
+      ui.p1Submit.textContent = 'Wahl bestätigen';
+      ui.p2Submit.textContent = 'Wahl bestätigen';
+
+      ui.lastP1.textContent = '—';
+      ui.lastP2.textContent = '—';
+      showWaiting();
+    }
+
+    function resetAll(){
+      round = 1;
+      ui.roundLbl.textContent = `Runde ${round}`;
+
+      state = {
+        p1Choice: null,
+        p2Choice: null,
+        p1Locked: false,
+        p2Locked: false,
+        p1Sum: 0,
+        p2Sum: 0,
+        lastPayoff: { p1: null, p2: null }
+      };
+
+      ui.scale.value = 1;
+      updateMatrixUI();
+      updateTotalsUI();
+      newRound(); // setzt UI für die Runde sauber zurück
+      // newRound() erhöht Runde – daher nachträglich korrigieren:
+      round = 1;
+      ui.roundLbl.textContent = `Runde ${round}`;
+    }
+
+    // Tastaturunterstützung (Enter/Space auf Buttons)
+    function bindChoice(el, fn){
+      el.addEventListener('click', fn);
+      el.addEventListener('keydown', (e) => {
+        if(e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fn(); }
+      });
+    }
+
+    // Events
+    bindChoice(ui.p1C, () => setChoice(1,'C'));
+    bindChoice(ui.p1D, () => setChoice(1,'D'));
+    bindChoice(ui.p2C, () => setChoice(2,'C'));
+    bindChoice(ui.p2D, () => setChoice(2,'D'));
+
+    ui.p1Submit.addEventListener('click', () => lockIn(1));
+    ui.p2Submit.addEventListener('click', () => lockIn(2));
+
+    ui.newRound.addEventListener('click', newRound);
+    ui.resetAll.addEventListener('click', resetAll);
+
+    ui.scale.addEventListener('input', () => {
+      updateMatrixUI();
+      // Wichtig: Auszahlungsskala ändert NICHT rückwirkend alte Runden,
+      // aber beeinflusst die aktuelle Runde (sofern noch nicht ausgewertet).
+      // Wenn bereits beide gelockt sind, neu auswerten:
+      if(state.p1Locked && state.p2Locked){
+        // Ergebnis dieser Runde bleibt, aber wir vermeiden "Nachberechnung".
+        // Daher machen wir hier nichts.
+      }
+    });
+
+    // Init
+    updateMatrixUI();
+    updateTotalsUI();
+    showWaiting();
+  </script>
+</body>
+</html>
